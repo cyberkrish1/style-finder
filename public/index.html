@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Style Finder — Scan Invoice</title>
+<style>
+  :root{
+    --bg:#15171a;
+    --panel:#1e2126;
+    --panel-2:#262a31;
+    --line:#33373f;
+    --amber:#ff9d2f;
+    --amber-dim:#7a5324;
+    --green:#3ecf8e;
+    --red:#ff5c5c;
+    --text:#eef0f2;
+    --text-dim:#9aa1ab;
+    --mono: 'SF Mono','Roboto Mono',Consolas,monospace;
+    --sans: -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  body{min-height:100vh;display:flex;justify-content:center;padding:0 0 60px;}
+  .app{width:100%;max-width:520px;padding:20px 16px 0;}
+  .header{display:flex;align-items:center;gap:10px;padding:6px 2px 18px;border-bottom:1px solid var(--line);margin-bottom:20px;}
+  .header .tick{width:10px;height:10px;background:var(--amber);box-shadow:0 0 0 3px var(--amber-dim);}
+  .header h1{font-size:15px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin:0;color:var(--text);}
+  .header .sub{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
+
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:16px;margin-bottom:14px;}
+  .step-label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--text-dim);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .step-label .num{width:18px;height:18px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-dim);}
+
+  .camera-box{border:1px dashed var(--line);border-radius:2px;aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:repeating-linear-gradient(45deg,#1a1c20,#1a1c20 10px,#191b1f 10px,#191b1f 20px);color:var(--text-dim);overflow:hidden;position:relative;}
+  .camera-box img{width:100%;height:100%;object-fit:contain;background:#000;}
+  .camera-box .cta{font-size:13px;font-weight:600;}
+  .camera-box svg{width:34px;height:34px;stroke:var(--text-dim);}
+  input[type=file]{display:none;}
+
+  .btn{width:100%;padding:13px 16px;border:none;border-radius:2px;font-family:var(--sans);font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;margin-top:12px;transition:opacity .15s;}
+  .btn:disabled{opacity:.35;cursor:not-allowed;}
+  .btn-primary{background:var(--amber);color:#1a1400;}
+  .btn-primary:active:not(:disabled){opacity:.8;}
+
+  .code-row{display:flex;gap:8px;margin-top:4px;}
+  .code-row input{flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--amber);font-family:var(--mono);font-size:15px;letter-spacing:.03em;padding:11px 12px;border-radius:2px;}
+  .code-row input:focus{outline:none;border-color:var(--amber);}
+
+  .status-line{font-family:var(--mono);font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:8px;margin-top:10px;}
+  .status-line .spin{width:11px;height:11px;border:2px solid var(--line);border-top-color:var(--amber);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .error-box{border:1px solid var(--red);background:rgba(255,92,92,.08);color:#ffb3b3;font-size:12.5px;padding:10px 12px;border-radius:2px;margin-top:10px;font-family:var(--mono);line-height:1.5;}
+
+  .result-card{border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-top:12px;background:var(--panel-2);}
+  .result-card .frame-wrap{aspect-ratio:1/1;background:#000;display:flex;align-items:center;justify-content:center;}
+  .result-card img{max-width:100%;max-height:100%;object-fit:contain;}
+  .result-card .meta{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);}
+  .result-card .fname{font-family:var(--mono);font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .result-card a{font-size:11px;color:var(--amber);text-decoration:none;font-weight:700;letter-spacing:.03em;white-space:nowrap;}
+
+  .reset-link{display:block;text-align:center;margin-top:22px;font-family:var(--mono);font-size:11px;color:var(--text-dim);text-decoration:underline;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="tick"></div>
+    <h1>Style Finder</h1>
+    <div class="sub">DRIVE-LINKED</div>
+  </div>
+
+  <div class="step" id="stepCapture">
+    <div class="step-label"><span class="num">1</span> Scan invoice</div>
+    <label class="camera-box" id="camBox" for="fileInput">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M3 7h3l1.5-2h9L18 7h3v13H3V7z"/><circle cx="12" cy="14" r="3.5"/></svg>
+      <div class="cta">Tap to open camera</div>
+    </label>
+    <input type="file" id="fileInput" accept="image/*" capture="environment">
+    <button class="btn btn-primary" id="extractBtn" disabled>Read style code</button>
+    <div id="extractStatus"></div>
+  </div>
+
+  <div class="step" id="stepCode" style="display:none;">
+    <div class="step-label"><span class="num">2</span> Style code</div>
+    <div class="code-row">
+      <input type="text" id="codeInput" placeholder="e.g. BLPTSW443-67" autocapitalize="characters">
+    </div>
+    <button class="btn btn-primary" id="findBtn">Find image in Drive</button>
+    <div id="findStatus"></div>
+  </div>
+
+  <div class="step" id="stepResults" style="display:none;">
+    <div class="step-label"><span class="num">3</span> Match found</div>
+    <div id="resultsArea"></div>
+  </div>
+
+  <div class="reset-link" id="resetLink" style="display:none;">Start over — scan another invoice</div>
+
+</div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const camBox = document.getElementById('camBox');
+const extractBtn = document.getElementById('extractBtn');
+const extractStatus = document.getElementById('extractStatus');
+const stepCode = document.getElementById('stepCode');
+const codeInput = document.getElementById('codeInput');
+const findBtn = document.getElementById('findBtn');
+const findStatus = document.getElementById('findStatus');
+const stepResults = document.getElementById('stepResults');
+const resultsArea = document.getElementById('resultsArea');
+const resetLink = document.getElementById('resetLink');
+
+let imageBase64 = null;
+const OUT_MEDIA_TYPE = 'image/jpeg';
+
+function compressImage(file, maxDim, quality){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = maxDim / Math.max(width, height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL(OUT_MEDIA_TYPE, quality));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  camBox.innerHTML = `<div class="cta">Processing photo…</div>`;
+  try{
+    const dataUrl = await compressImage(file, 1600, 0.82);
+    imageBase64 = dataUrl.split(',')[1];
+    camBox.innerHTML = `<img src="${dataUrl}" alt="captured invoice">`;
+    extractBtn.disabled = false;
+    extractStatus.innerHTML = '';
+  } catch(e){
+    camBox.innerHTML = `<div class="cta">Couldn't read that photo, try again</div>`;
+  }
+});
+
+function setStatus(el, msg, kind){
+  if(!msg){ el.innerHTML=''; return; }
+  if(kind==='error'){ el.innerHTML = `<div class="error-box">${msg}</div>`; }
+  else if(kind==='loading'){ el.innerHTML = `<div class="status-line"><span class="spin"></span>${msg}</div>`; }
+  else { el.innerHTML = `<div class="status-line" style="color:var(--green)">${msg}</div>`; }
+}
+
+async function callApi(path, body){
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok){
+    throw new Error((data && data.error && (data.error.message || JSON.stringify(data.error))) || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+extractBtn.addEventListener('click', async () => {
+  extractBtn.disabled = true;
+  setStatus(extractStatus, 'Reading invoice…', 'loading');
+  try{
+    const parsed = await callApi('/api/extract', { imageBase64, mediaType: OUT_MEDIA_TYPE });
+    if(!parsed.found || !parsed.styleCode){
+      setStatus(extractStatus, "Couldn't find a Style Code on that invoice. Enter it manually below.", 'error');
+    } else {
+      setStatus(extractStatus, 'Style code found.', 'ok');
+    }
+    codeInput.value = parsed.styleCode || '';
+    stepCode.style.display = 'block';
+    resetLink.style.display = 'block';
+    stepCode.scrollIntoView({behavior:'smooth', block:'nearest'});
+  } catch(err){
+    setStatus(extractStatus, 'Failed to read invoice: ' + err.message, 'error');
+    stepCode.style.display = 'block';
+    resetLink.style.display = 'block';
+  } finally {
+    extractBtn.disabled = false;
+  }
+});
+
+findBtn.addEventListener('click', async () => {
+  const code = codeInput.value.trim();
+  if(!code){ setStatus(findStatus, 'Enter a style code first.', 'error'); return; }
+
+  findBtn.disabled = true;
+  setStatus(findStatus, 'Searching Google Drive…', 'loading');
+  stepResults.style.display = 'none';
+  resultsArea.innerHTML = '';
+
+  try{
+    const data = await callApi('/api/find-image', { styleCode: code });
+    if(!data.matches || data.matches.length === 0){
+      setStatus(findStatus, data.note || 'No matching image found in Drive.', 'error');
+      return;
+    }
+    setStatus(findStatus, `Found ${data.matches.length} match${data.matches.length>1?'es':''}.` + (data.note ? ' ' + data.note : ''), 'ok');
+
+    resultsArea.innerHTML = data.matches.map(m => `
+      <div class="result-card">
+        <div class="frame-wrap"><img src="/api/image?id=${encodeURIComponent(m.id)}" alt="${m.name}"></div>
+        <div class="meta">
+          <div class="fname">${m.name}</div>
+          <a href="https://drive.google.com/file/d/${m.id}/view" target="_blank" rel="noopener">OPEN IN DRIVE →</a>
+        </div>
+      </div>
+    `).join('');
+    stepResults.style.display = 'block';
+    stepResults.scrollIntoView({behavior:'smooth', block:'nearest'});
+  } catch(err){
+    setStatus(findStatus, 'Search failed: ' + err.message, 'error');
+  } finally {
+    findBtn.disabled = false;
+  }
+});
+
+resetLink.addEventListener('click', () => {
+  imageBase64 = null;
+  fileInput.value = '';
+  camBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M3 7h3l1.5-2h9L18 7h3v13H3V7z"/><circle cx="12" cy="14" r="3.5"/></svg><div class="cta">Tap to open camera</div>`;
+  extractBtn.disabled = true;
+  setStatus(extractStatus, '', null);
+  stepCode.style.display = 'none';
+  codeInput.value = '';
+  setStatus(findStatus, '', null);
+  stepResults.style.display = 'none';
+  resultsArea.innerHTML = '';
+  resetLink.style.display = 'none';
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+</script>
+</body>
+</html>
