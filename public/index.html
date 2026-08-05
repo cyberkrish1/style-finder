@@ -178,19 +178,22 @@ function setStatus(el, msg, kind){
 }
 
 function findStyleCode(text){
-  // Prefix and suffix may be split across a line break right at the hyphen
-  // (the invoice sometimes wraps "BLPTSW445-" / "67" onto two lines), so
-  // allow any whitespace/newlines around the hyphen itself.
-  // We only need the part BEFORE the hyphen — that's what matches the
-  // Drive filenames (e.g. "BLPTSBL343-34" on the invoice -> "BLPTSBL343" in Drive).
-  const withHyphen = /style\s*code[^A-Za-z0-9]{0,6}["""']?\s*([A-Za-z0-9]{4,})\s*[\-–]\s*([A-Za-z0-9]{1,6})/i;
-  let m = text.match(withHyphen);
-  if(m && m[1]) return m[1];
+  const idx = text.search(/style\s*code/i);
+  // Look at "Style Code" plus a generous window after it — covers cases where
+  // the actual code sits on the same line, the next line, or is split across
+  // a line break at the hyphen.
+  const searchText = idx === -1 ? text : text.slice(idx, idx + 80);
 
-  // Fallback: no hyphen present at all
-  const noHyphen = /style\s*code[^A-Za-z0-9]{0,6}["""']?\s*([A-Za-z0-9]{5,})["""']?/i;
-  m = text.match(noHyphen);
-  if(m && m[1]) return m[1].replace(/[^A-Za-z0-9\-]/g, '');
+  // Prefix-hyphen-suffix pattern. This naturally skips the "Style"/"Code"
+  // label words themselves, since neither is followed by a hyphen.
+  const hyphenMatch = searchText.match(/([A-Za-z0-9]{4,})\s*[\-–]\s*([A-Za-z0-9]{1,6})/);
+  if(hyphenMatch) return hyphenMatch[1];
+
+  // Fallback: no hyphen present — take the first token that isn't the
+  // "Style"/"Code" label itself and contains at least one digit.
+  const tokens = searchText.match(/[A-Za-z0-9]{5,}/g) || [];
+  const candidate = tokens.find(t => /\d/.test(t) && !/^style$/i.test(t) && !/^code$/i.test(t));
+  if(candidate) return candidate;
 
   return '';
 }
