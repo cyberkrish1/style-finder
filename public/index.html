@@ -107,6 +107,23 @@
   .order-field .v.amber{color:var(--amber);}
 
   .drive-link{display:block;text-align:right;margin-top:6px;font-size:11px;color:var(--amber);text-decoration:none;font-weight:700;}
+
+  .saved-item{background:var(--panel-2);border:1px solid var(--line);border-radius:2px;padding:12px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .saved-item:active{opacity:.8;}
+  .saved-item .si-name{font-size:13px;font-weight:600;word-break:break-all;}
+  .saved-item .si-meta{font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:3px;}
+  .saved-item .si-arrow{color:var(--amber);font-family:var(--mono);flex-shrink:0;}
+
+  .order-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .grid-card{background:var(--panel-2);border:1px solid var(--line);border-radius:2px;overflow:hidden;transition:opacity .2s;}
+  .grid-card.fulfilled{opacity:.45;}
+  .grid-card .gc-image{aspect-ratio:1/1;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .grid-card .gc-image img{max-width:100%;max-height:100%;object-fit:contain;}
+  .grid-card .gc-tags{padding:8px;}
+  .grid-card .gc-code{font-family:var(--mono);font-size:11px;color:var(--amber);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .grid-card .gc-meta{font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:2px;display:flex;justify-content:space-between;}
+  .grid-card .gc-fulfill-btn{width:100%;border:none;border-top:1px solid var(--line);background:var(--panel);color:var(--text-dim);font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:8px;cursor:pointer;font-weight:700;}
+  .grid-card.fulfilled .gc-fulfill-btn{background:var(--green);color:#08281c;border-top-color:var(--green);}
 </style>
 </head>
 <body>
@@ -155,58 +172,35 @@
   <!-- =============== ORDER SHEET MODE =============== -->
   <div id="sheetMode" style="display:none;">
 
-    <div class="step" id="stepUpload">
-      <div class="step-label"><span class="num">1</span> Upload order sheet</div>
+    <div class="step" id="stepSavedList">
+      <div class="step-label"><span class="num">•</span> Saved sheets — shared with everyone</div>
+      <div id="savedListArea"><div class="status-line"><span class="spin"></span>Loading saved sheets…</div></div>
+      <button class="btn btn-ghost" id="showUploadBtn" style="margin-top:14px;">+ Upload a new sheet</button>
+    </div>
+
+    <div class="step" id="stepUpload" style="display:none;">
+      <div class="step-label"><span class="num">↑</span> Upload order sheet</div>
       <label class="upload-box" id="uploadBox" for="sheetFileInput">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 3v12m0-12l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
         <div class="cta">Tap to upload .xlsx or .csv</div>
-        <div class="hint">Reads every style code, wherever it sits in the sheet</div>
+        <div class="hint">Reads every style code, wherever it sits in the sheet — saved for everyone once uploaded</div>
       </label>
       <input type="file" id="sheetFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
       <div id="uploadStatus"></div>
+      <div class="link-btn" id="backToListLink">← Back to saved sheets</div>
     </div>
 
-    <div class="step" id="stepSummary" style="display:none;">
-      <div class="step-label"><span class="num">2</span> Sheet summary</div>
+    <div class="step" id="stepGrid" style="display:none;">
+      <div class="step-label"><span class="num">▦</span> <span id="gridTitle">Orders</span></div>
       <div class="stats-row">
         <div class="stat-box"><div class="n" id="statOrders">0</div><div class="l">Orders</div></div>
         <div class="stat-box"><div class="n" id="statQty">0</div><div class="l">Total Qty</div></div>
+        <div class="stat-box"><div class="n" id="statTicked">0</div><div class="l">Fulfilled</div></div>
       </div>
-      <button class="btn btn-primary" id="startReviewBtn">Start review</button>
-      <div class="link-btn" id="uploadAnotherLink">Upload a different sheet</div>
-    </div>
-
-    <div class="step" id="stepReview" style="display:none;">
-      <div class="step-label"><span class="num">3</span> Review orders</div>
       <div class="progress-bar-track"><div class="progress-bar-fill" id="reviewProgressFill"></div></div>
-      <div class="progress-text" id="reviewProgressText">0 of 0 ticked</div>
-
-      <div class="order-card">
-        <div class="order-image" id="orderImage">
-          <div class="status-line"><span class="spin"></span>Searching Drive…</div>
-        </div>
-        <a href="#" target="_blank" rel="noopener" class="drive-link" id="orderDriveLink" style="display:none;">OPEN IN DRIVE →</a>
-        <div class="order-fields">
-          <div class="order-field full">
-            <div class="l">Style Code</div>
-            <div class="v amber" id="orderStyleCode">—</div>
-          </div>
-          <div class="order-field">
-            <div class="l">Age</div>
-            <div class="v" id="orderAge">—</div>
-          </div>
-          <div class="order-field">
-            <div class="l">Quantity</div>
-            <div class="v" id="orderQty">—</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="btn-row" style="margin-top:14px;">
-        <button class="btn btn-ghost" id="prevOrderBtn">◀ Prev</button>
-        <button class="btn btn-primary" id="nextOrderBtn">Next (tick) ▶</button>
-      </div>
-      <div class="link-btn" id="restartReviewLink">Upload a different sheet</div>
+      <div id="gridArea" class="order-grid"></div>
+      <div class="link-btn" id="refreshGridLink">↻ Refresh from server</div>
+      <div class="link-btn" id="backToListLink2">← Back to saved sheets</div>
     </div>
 
   </div>
@@ -435,33 +429,29 @@ resetLink.addEventListener('click', () => {
 });
 
 /* ============================================================
-   ORDER SHEET MODE
+   ORDER SHEET MODE — centralized, shared across every device
    ============================================================ */
+const stepSavedList = document.getElementById('stepSavedList');
+const savedListArea = document.getElementById('savedListArea');
+const showUploadBtn = document.getElementById('showUploadBtn');
+const stepUpload = document.getElementById('stepUpload');
 const uploadBox = document.getElementById('uploadBox');
 const sheetFileInput = document.getElementById('sheetFileInput');
 const uploadStatus = document.getElementById('uploadStatus');
-const stepUpload = document.getElementById('stepUpload');
-const stepSummary = document.getElementById('stepSummary');
-const stepReview = document.getElementById('stepReview');
+const backToListLink = document.getElementById('backToListLink');
+const backToListLink2 = document.getElementById('backToListLink2');
+const refreshGridLink = document.getElementById('refreshGridLink');
+const stepGrid = document.getElementById('stepGrid');
+const gridTitle = document.getElementById('gridTitle');
 const statOrders = document.getElementById('statOrders');
 const statQty = document.getElementById('statQty');
-const startReviewBtn = document.getElementById('startReviewBtn');
-const uploadAnotherLink = document.getElementById('uploadAnotherLink');
-const restartReviewLink = document.getElementById('restartReviewLink');
+const statTicked = document.getElementById('statTicked');
 const reviewProgressFill = document.getElementById('reviewProgressFill');
-const reviewProgressText = document.getElementById('reviewProgressText');
-const orderImage = document.getElementById('orderImage');
-const orderDriveLink = document.getElementById('orderDriveLink');
-const orderStyleCode = document.getElementById('orderStyleCode');
-const orderAge = document.getElementById('orderAge');
-const orderQty = document.getElementById('orderQty');
-const prevOrderBtn = document.getElementById('prevOrderBtn');
-const nextOrderBtn = document.getElementById('nextOrderBtn');
+const gridArea = document.getElementById('gridArea');
 
-let orders = [];       // [{styleCode, ageRaw, ageDisplay, qty}]
-let currentIndex = 0;
-let tickedCount = 0;
-let driveCache = {};   // styleCode -> matches array (avoid re-searching repeats)
+let currentSheet = null;   // { id, filename, uploadedAt, orders: [{styleCode, ageRaw, ageDisplay, qty, fulfilled}] }
+let driveCache = {};       // styleCode -> matches array (avoid re-searching Drive for repeats)
+let gridObserver = null;
 
 // Decode an age suffix like "34" -> "3-4", "912" -> "9-12", "1218" -> "12-18"
 function decodeAge(suffix){
@@ -506,7 +496,8 @@ function parseWorkbook(workbook){
             styleCode,
             ageRaw,
             ageDisplay: decodeAge(ageRaw),
-            qty: Math.round(Number(next))
+            qty: Math.round(Number(next)),
+            fulfilled: false
           });
         }
       }
@@ -520,6 +511,53 @@ function setUploadStatus(msg, kind){
   if(kind==='error'){ uploadStatus.innerHTML = `<div class="error-box">${msg}</div>`; }
   else if(kind==='loading'){ uploadStatus.innerHTML = `<div class="status-line"><span class="spin"></span>${msg}</div>`; }
   else { uploadStatus.innerHTML = `<div class="status-line" style="color:var(--green)">${msg}</div>`; }
+}
+
+function showSavedList(){
+  currentSheet = null;
+  stepSavedList.style.display = 'block';
+  stepUpload.style.display = 'none';
+  stepGrid.style.display = 'none';
+  loadSavedList();
+}
+
+function showUploadStep(){
+  stepSavedList.style.display = 'none';
+  stepUpload.style.display = 'block';
+  stepGrid.style.display = 'none';
+}
+
+showUploadBtn.addEventListener('click', showUploadStep);
+backToListLink.addEventListener('click', showSavedList);
+backToListLink2.addEventListener('click', showSavedList);
+refreshGridLink.addEventListener('click', () => { if(currentSheet) openSheet(currentSheet.id); });
+
+async function loadSavedList(){
+  savedListArea.innerHTML = `<div class="status-line"><span class="spin"></span>Loading saved sheets…</div>`;
+  try{
+    const res = await fetch('/api/sheets');
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error ? (data.error.message || JSON.stringify(data.error)) : 'Load failed');
+    const list = data.sheets || [];
+    if(list.length === 0){
+      savedListArea.innerHTML = `<div class="status-line">No sheets uploaded yet — upload one below.</div>`;
+      return;
+    }
+    savedListArea.innerHTML = list.map(s => `
+      <div class="saved-item" data-id="${s.id}">
+        <div>
+          <div class="si-name">${s.filename}</div>
+          <div class="si-meta">${s.orderCount} orders • ${s.totalQty} qty • ${s.tickedCount || 0} fulfilled • ${new Date(s.uploadedAt).toLocaleString()}</div>
+        </div>
+        <div class="si-arrow">→</div>
+      </div>
+    `).join('');
+    savedListArea.querySelectorAll('.saved-item').forEach(el => {
+      el.addEventListener('click', () => openSheet(el.dataset.id));
+    });
+  } catch(err){
+    savedListArea.innerHTML = `<div class="error-box">Couldn't load saved sheets: ${err.message}</div>`;
+  }
 }
 
 uploadBox.addEventListener('click', () => sheetFileInput.click());
@@ -537,92 +575,148 @@ sheetFileInput.addEventListener('change', async () => {
       const buf = await file.arrayBuffer();
       workbook = XLSX.read(buf, { type: 'array' });
     }
-    orders = parseWorkbook(workbook);
-    if(orders.length === 0){
+    const parsedOrders = parseWorkbook(workbook);
+    if(parsedOrders.length === 0){
       setUploadStatus("Couldn't find any style codes in that file — check it matches the expected format.", 'error');
       return;
     }
-    const totalQty = orders.reduce((sum, o) => sum + (o.qty || 0), 0);
-    statOrders.textContent = orders.length;
-    statQty.textContent = totalQty;
-    setUploadStatus(`Read ${orders.length} order line${orders.length>1?'s':''} across ${workbook.SheetNames.length} sheet${workbook.SheetNames.length>1?'s':''}.`, 'ok');
-    stepSummary.style.display = 'block';
-    stepSummary.scrollIntoView({behavior:'smooth', block:'nearest'});
+    setUploadStatus(`Found ${parsedOrders.length} order lines. Saving for your team…`, 'loading');
+    const res = await fetch('/api/sheets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, orders: parsedOrders })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error ? (data.error.message || JSON.stringify(data.error)) : 'Save failed');
+    setUploadStatus('Saved — everyone on your team can now see this sheet.', 'ok');
+    sheetFileInput.value = '';
+    openSheet(data.id);
   } catch(err){
-    setUploadStatus('Failed to read file: ' + err.message, 'error');
+    setUploadStatus('Failed: ' + err.message, 'error');
   }
 });
 
-uploadAnotherLink.addEventListener('click', resetSheetMode);
-restartReviewLink.addEventListener('click', resetSheetMode);
-
-function resetSheetMode(){
-  orders = []; currentIndex = 0; tickedCount = 0; driveCache = {};
-  sheetFileInput.value = '';
-  setUploadStatus('', null);
-  stepSummary.style.display = 'none';
-  stepReview.style.display = 'none';
-  window.scrollTo({top:0, behavior:'smooth'});
-}
-
-startReviewBtn.addEventListener('click', () => {
-  currentIndex = 0; tickedCount = 0;
-  stepReview.style.display = 'block';
-  renderCurrentOrder();
-  stepReview.scrollIntoView({behavior:'smooth', block:'nearest'});
-});
-
-function updateProgress(){
-  const pct = orders.length ? Math.round((tickedCount / orders.length) * 100) : 0;
-  reviewProgressFill.style.width = pct + '%';
-  reviewProgressText.textContent = `${tickedCount} of ${orders.length} ticked — viewing order ${currentIndex + 1} of ${orders.length}`;
-}
-
-async function renderCurrentOrder(){
-  const o = orders[currentIndex];
-  if(!o) return;
-  orderStyleCode.textContent = o.styleCode;
-  orderAge.textContent = o.ageDisplay;
-  orderQty.textContent = o.qty;
-  orderDriveLink.style.display = 'none';
-  prevOrderBtn.disabled = currentIndex === 0;
-  nextOrderBtn.textContent = currentIndex === orders.length - 1 ? 'Finish (tick) ✓' : 'Next (tick) ▶';
-  updateProgress();
-
-  orderImage.innerHTML = `<div class="status-line"><span class="spin"></span>Searching Drive…</div>`;
-
+async function openSheet(id){
+  stepSavedList.style.display = 'none';
+  stepUpload.style.display = 'none';
+  stepGrid.style.display = 'block';
+  gridArea.innerHTML = `<div class="status-line"><span class="spin"></span>Loading sheet…</div>`;
+  stepGrid.scrollIntoView({behavior:'smooth', block:'nearest'});
   try{
-    let matches = driveCache[o.styleCode];
+    const res = await fetch('/api/sheet?id=' + encodeURIComponent(id));
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error ? (data.error.message || JSON.stringify(data.error)) : 'Load failed');
+    currentSheet = data;
+    driveCache = {};
+    gridTitle.textContent = data.filename;
+    renderGrid();
+  } catch(err){
+    gridArea.innerHTML = `<div class="error-box">Couldn't load sheet: ${err.message}</div>`;
+  }
+}
+
+function updateStats(){
+  if(!currentSheet) return;
+  const ordersList = currentSheet.orders;
+  const totalQty = ordersList.reduce((sum,o)=>sum+(o.qty||0),0);
+  const ticked = ordersList.filter(o=>o.fulfilled).length;
+  statOrders.textContent = ordersList.length;
+  statQty.textContent = totalQty;
+  statTicked.textContent = ticked;
+  reviewProgressFill.style.width = (ordersList.length ? Math.round(ticked/ordersList.length*100) : 0) + '%';
+}
+
+function renderGrid(){
+  updateStats();
+  const ordersList = currentSheet.orders;
+
+  gridArea.innerHTML = ordersList.map((o, i) => `
+    <div class="grid-card ${o.fulfilled ? 'fulfilled' : ''}" data-index="${i}">
+      <div class="gc-image" data-style="${o.styleCode}">
+        <div class="status-line" style="font-size:10px;"><span class="spin"></span></div>
+      </div>
+      <div class="gc-tags">
+        <div class="gc-code">${o.styleCode}</div>
+        <div class="gc-meta"><span>Age ${o.ageDisplay}</span><span>Qty ${o.qty}</span></div>
+      </div>
+      <button class="gc-fulfill-btn">${o.fulfilled ? '✓ Fulfilled' : 'Mark fulfilled'}</button>
+    </div>
+  `).join('');
+
+  gridArea.querySelectorAll('.gc-fulfill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.closest('.grid-card').dataset.index);
+      toggleFulfilled(idx);
+    });
+  });
+
+  // Lazy-load each product image only once its card scrolls into view
+  if(gridObserver) gridObserver.disconnect();
+  gridObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        loadCardImage(entry.target);
+        gridObserver.unobserve(entry.target);
+      }
+    });
+  }, { rootMargin: '200px' });
+  gridArea.querySelectorAll('.gc-image').forEach(el => gridObserver.observe(el));
+}
+
+async function loadCardImage(imgContainer){
+  const styleCode = imgContainer.dataset.style;
+  try{
+    let matches = driveCache[styleCode];
     if(!matches){
-      const data = await callApi('/api/find-image', { styleCode: o.styleCode });
+      const data = await callApi('/api/find-image', { styleCode });
       matches = data.matches || [];
-      driveCache[o.styleCode] = matches;
+      driveCache[styleCode] = matches;
     }
     if(matches.length === 0){
-      orderImage.innerHTML = `<div class="error-box">No image found for ${o.styleCode}</div>`;
+      imgContainer.innerHTML = `<div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);padding:6px;text-align:center;">No image</div>`;
     } else {
-      const m = matches[0];
-      orderImage.innerHTML = `<img src="/api/image?id=${encodeURIComponent(m.id)}" alt="${m.name}">`;
-      orderDriveLink.href = `https://drive.google.com/file/d/${m.id}/view`;
-      orderDriveLink.style.display = 'block';
+      imgContainer.innerHTML = `<img src="/api/image?id=${encodeURIComponent(matches[0].id)}" alt="${styleCode}">`;
     }
   } catch(err){
-    orderImage.innerHTML = `<div class="error-box">Search failed: ${err.message}</div>`;
+    imgContainer.innerHTML = `<div style="font-family:var(--mono);font-size:9px;color:var(--red);padding:6px;text-align:center;">Error</div>`;
   }
 }
 
-prevOrderBtn.addEventListener('click', () => {
-  if(currentIndex > 0){ currentIndex--; renderCurrentOrder(); }
-});
+async function toggleFulfilled(idx){
+  const o = currentSheet.orders[idx];
+  const newVal = !o.fulfilled;
+  o.fulfilled = newVal; // optimistic UI update — don't wait on the network
+  const card = gridArea.querySelector(`.grid-card[data-index="${idx}"]`);
+  if(card){
+    card.classList.toggle('fulfilled', newVal);
+    card.querySelector('.gc-fulfill-btn').textContent = newVal ? '✓ Fulfilled' : 'Mark fulfilled';
+  }
+  updateStats();
 
-nextOrderBtn.addEventListener('click', () => {
-  tickedCount = Math.min(orders.length, tickedCount + 1);
-  if(currentIndex < orders.length - 1){
-    currentIndex++;
-    renderCurrentOrder();
-  } else {
-    updateProgress();
-    orderImage.innerHTML = `<div class="status-line" style="color:var(--green)">All orders reviewed 🎉</div>`;
+  try{
+    const res = await fetch('/api/sheet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: currentSheet.id, index: idx, fulfilled: newVal })
+    });
+    if(!res.ok) throw new Error('Save failed');
+  } catch(err){
+    // revert on failure so the UI never lies about what's actually saved
+    o.fulfilled = !newVal;
+    if(card){
+      card.classList.toggle('fulfilled', !newVal);
+      card.querySelector('.gc-fulfill-btn').textContent = !newVal ? '✓ Fulfilled' : 'Mark fulfilled';
+    }
+    updateStats();
+  }
+}
+
+// Load the saved-sheets list the first time someone opens this tab
+let sheetTabInitialized = false;
+tabSheet.addEventListener('click', () => {
+  if(!sheetTabInitialized){
+    sheetTabInitialized = true;
+    showSavedList();
   }
 });
 </script>
