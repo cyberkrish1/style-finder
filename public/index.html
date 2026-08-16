@@ -132,6 +132,18 @@
   .lightbox-inner img{max-width:100%;max-height:78vh;object-fit:contain;border-radius:4px;}
   .lightbox-caption{margin-top:14px;font-family:var(--mono);color:var(--amber);font-size:13px;letter-spacing:.02em;}
   .lightbox-close{position:absolute;top:18px;right:18px;width:34px;height:34px;border-radius:50%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+
+  .saved-list-scroll{max-height:56vh;overflow-y:auto;padding-right:4px;margin-right:-4px;}
+
+  .grid-top-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+  .back-btn{
+    flex-shrink:0;padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+    font-family:var(--mono);font-size:11px;letter-spacing:.03em;border-radius:2px;cursor:pointer;font-weight:700;
+  }
+  .switch-select{
+    flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+    font-family:var(--mono);font-size:11px;border-radius:2px;
+  }
 </style>
 </head>
 <body>
@@ -182,7 +194,7 @@
 
     <div class="step" id="stepSavedList">
       <div class="step-label"><span class="num">•</span> Saved sheets — shared with everyone</div>
-      <div id="savedListArea"><div class="status-line"><span class="spin"></span>Loading saved sheets…</div></div>
+      <div id="savedListArea" class="saved-list-scroll"><div class="status-line"><span class="spin"></span>Loading saved sheets…</div></div>
       <button class="btn btn-ghost" id="showUploadBtn" style="margin-top:14px;">+ Upload a new sheet</button>
     </div>
 
@@ -199,6 +211,12 @@
     </div>
 
     <div class="step" id="stepGrid" style="display:none;">
+      <div class="grid-top-bar">
+        <button class="back-btn" id="backToListBtnTop">← Back</button>
+        <select class="switch-select" id="switchSheetSelect">
+          <option value="">Switch to another sheet…</option>
+        </select>
+      </div>
       <div class="step-label"><span class="num">▦</span> <span id="gridTitle">Orders</span></div>
       <div class="stats-row">
         <div class="stat-box"><div class="n" id="statOrders">0</div><div class="l">Orders</div></div>
@@ -482,6 +500,8 @@ const uploadStatus = document.getElementById('uploadStatus');
 const backToListLink = document.getElementById('backToListLink');
 const backToListLink2 = document.getElementById('backToListLink2');
 const refreshGridLink = document.getElementById('refreshGridLink');
+const backToListBtnTop = document.getElementById('backToListBtnTop');
+const switchSheetSelect = document.getElementById('switchSheetSelect');
 const stepGrid = document.getElementById('stepGrid');
 const gridTitle = document.getElementById('gridTitle');
 const statOrders = document.getElementById('statOrders');
@@ -571,7 +591,27 @@ function showUploadStep(){
 showUploadBtn.addEventListener('click', showUploadStep);
 backToListLink.addEventListener('click', showSavedList);
 backToListLink2.addEventListener('click', showSavedList);
+backToListBtnTop.addEventListener('click', showSavedList);
 refreshGridLink.addEventListener('click', () => { if(currentSheet) openSheet(currentSheet.id); });
+
+switchSheetSelect.addEventListener('change', () => {
+  const id = switchSheetSelect.value;
+  if(id && id !== (currentSheet && currentSheet.id)){
+    openSheet(id);
+  }
+});
+
+async function populateSwitchDropdown(activeId){
+  try{
+    const res = await fetch('/api/sheets');
+    const data = await res.json();
+    const list = data.sheets || [];
+    switchSheetSelect.innerHTML = '<option value="">Switch to another sheet…</option>' +
+      list.map(s => `<option value="${s.id}" ${s.id === activeId ? 'selected' : ''}>${s.filename} (${s.orderCount} orders)</option>`).join('');
+  } catch(err){
+    // non-critical — dropdown just stays with its default option
+  }
+}
 
 async function loadSavedList(){
   savedListArea.innerHTML = `<div class="status-line"><span class="spin"></span>Loading saved sheets…</div>`;
@@ -650,6 +690,7 @@ async function openSheet(id){
     currentSheet = data;
     driveCache = {};
     gridTitle.textContent = data.filename;
+    populateSwitchDropdown(id);
     renderGrid();
   } catch(err){
     gridArea.innerHTML = `<div class="error-box">Couldn't load sheet: ${err.message}</div>`;
