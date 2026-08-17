@@ -546,7 +546,7 @@ function looksLikeStyleCode(val){
   const v = val.trim();
   if(!v || v.length < 5) return false;
   if(/^(row labels?|grand total|total|qty|quantity|column labels?)$/i.test(v)) return false;
-  return /^[A-Za-z]{2,}[A-Za-z0-9]*-[A-Za-z0-9]+$/.test(v);
+  return /^[A-Za-z]{2,}[A-Za-z0-9]*-+[A-Za-z0-9]+$/.test(v);
 }
 
 function looksLikeQty(val){
@@ -567,7 +567,7 @@ function parseWorkbook(workbook){
         if(looksLikeStyleCode(cell) && looksLikeQty(next)){
           const raw = String(cell).trim();
           const dashIdx = raw.lastIndexOf('-');
-          const styleCode = raw.slice(0, dashIdx);
+          const styleCode = raw.slice(0, dashIdx).replace(/-+$/, '');
           const ageRaw = raw.slice(dashIdx + 1);
           found.push({
             styleCode,
