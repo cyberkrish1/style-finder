@@ -144,6 +144,18 @@
     flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);
     font-family:var(--mono);font-size:11px;border-radius:2px;
   }
+  .back-btn.danger{border-color:var(--red);color:var(--red);}
+
+  .saved-item{display:flex;justify-content:space-between;align-items:center;}
+  .saved-item .si-info{flex:1;min-width:0;}
+  .saved-item .si-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:10px;}
+  .si-icon-btn{
+    background:var(--panel);border:1px solid var(--line);color:var(--text-dim);
+    width:30px;height:30px;border-radius:2px;cursor:pointer;font-size:13px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .si-delete-btn:hover, .si-delete-btn:active{border-color:var(--red);color:var(--red);}
+  .si-download-btn:hover, .si-download-btn:active{border-color:var(--amber);color:var(--amber);}
 </style>
 </head>
 <body>
@@ -213,10 +225,12 @@
     <div class="step" id="stepGrid" style="display:none;">
       <div class="grid-top-bar">
         <button class="back-btn" id="backToListBtnTop">← Back</button>
-        <select class="switch-select" id="switchSheetSelect">
-          <option value="">Switch to another sheet…</option>
-        </select>
+        <button class="back-btn" id="downloadSheetBtn">⬇ Download</button>
+        <button class="back-btn danger" id="deleteSheetBtn">🗑 Delete</button>
       </div>
+      <select class="switch-select" id="switchSheetSelect" style="margin-bottom:12px;">
+        <option value="">Switch to another sheet…</option>
+      </select>
       <div class="step-label"><span class="num">▦</span> <span id="gridTitle">Orders</span></div>
       <div class="stats-row">
         <div class="stat-box"><div class="n" id="statOrders">0</div><div class="l">Orders</div></div>
@@ -502,6 +516,8 @@ const backToListLink2 = document.getElementById('backToListLink2');
 const refreshGridLink = document.getElementById('refreshGridLink');
 const backToListBtnTop = document.getElementById('backToListBtnTop');
 const switchSheetSelect = document.getElementById('switchSheetSelect');
+const downloadSheetBtn = document.getElementById('downloadSheetBtn');
+const deleteSheetBtn = document.getElementById('deleteSheetBtn');
 const stepGrid = document.getElementById('stepGrid');
 const gridTitle = document.getElementById('gridTitle');
 const statOrders = document.getElementById('statOrders');
@@ -613,6 +629,62 @@ async function populateSwitchDropdown(activeId){
   }
 }
 
+function csvCell(v){
+  return `"${String(v).replace(/"/g, '""')}"`;
+}
+
+function triggerCsvDownload(sheetDoc){
+  const rows = [['Style Code', 'Age', 'Quantity', 'Fulfilled']];
+  sheetDoc.orders.forEach(o => rows.push([o.styleCode, o.ageDisplay, o.qty, o.fulfilled ? 'Yes' : 'No']));
+  const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = sheetDoc.filename.replace(/\.(xlsx|xls|csv)$/i, '') + '_export.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadSheetById(id){
+  try{
+    // reuse the already-loaded sheet if we're looking at it, otherwise fetch it
+    if(currentSheet && currentSheet.id === id){
+      triggerCsvDownload(currentSheet);
+      return;
+    }
+    const res = await fetch('/api/sheet?id=' + encodeURIComponent(id));
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error ? (data.error.message || JSON.stringify(data.error)) : 'Download failed');
+    triggerCsvDownload(data);
+  } catch(err){
+    alert('Failed to download: ' + err.message);
+  }
+}
+
+async function deleteSheetById(id, onDone){
+  try{
+    const res = await fetch('/api/sheet?id=' + encodeURIComponent(id), { method: 'DELETE' });
+    if(!res.ok){
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error ? (data.error.message || JSON.stringify(data.error)) : 'Delete failed');
+    }
+    if(onDone) onDone();
+  } catch(err){
+    alert('Failed to delete: ' + err.message);
+  }
+}
+
+downloadSheetBtn.addEventListener('click', () => { if(currentSheet) downloadSheetById(currentSheet.id); });
+deleteSheetBtn.addEventListener('click', () => {
+  if(!currentSheet) return;
+  if(confirm(`Delete "${currentSheet.filename}" for everyone? This cannot be undone.`)){
+    deleteSheetById(currentSheet.id, () => showSavedList());
+  }
+});
+
 async function loadSavedList(){
   savedListArea.innerHTML = `<div class="status-line"><span class="spin"></span>Loading saved sheets…</div>`;
   try{
@@ -626,15 +698,34 @@ async function loadSavedList(){
     }
     savedListArea.innerHTML = list.map(s => `
       <div class="saved-item" data-id="${s.id}">
-        <div>
+        <div class="si-info">
           <div class="si-name">${s.filename}</div>
           <div class="si-meta">${s.orderCount} orders • ${s.totalQty} qty • ${s.tickedCount || 0} fulfilled • ${new Date(s.uploadedAt).toLocaleString()}</div>
         </div>
-        <div class="si-arrow">→</div>
+        <div class="si-actions">
+          <button class="si-icon-btn si-download-btn" data-id="${s.id}" title="Download">⬇</button>
+          <button class="si-icon-btn si-delete-btn" data-id="${s.id}" title="Delete">🗑</button>
+          <div class="si-arrow">→</div>
+        </div>
       </div>
     `).join('');
     savedListArea.querySelectorAll('.saved-item').forEach(el => {
       el.addEventListener('click', () => openSheet(el.dataset.id));
+    });
+    savedListArea.querySelectorAll('.si-download-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        downloadSheetById(btn.dataset.id);
+      });
+    });
+    savedListArea.querySelectorAll('.si-delete-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.id;
+        if(confirm('Delete this sheet for everyone? This cannot be undone.')){
+          deleteSheetById(id, () => loadSavedList());
+        }
+      });
     });
   } catch(err){
     savedListArea.innerHTML = `<div class="error-box">Couldn't load saved sheets: ${err.message}</div>`;
