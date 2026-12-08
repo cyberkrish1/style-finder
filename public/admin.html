@@ -49,6 +49,15 @@
   .stat .l{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
   #loginBox{max-width:360px;margin:12vh auto}
   #loginBox input{width:100%;margin-bottom:10px;font-size:16px}
+  .badge.warn{border-color:var(--amber);color:var(--amber)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto;z-index:50}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:2px;width:100%;max-width:860px;padding:18px}
+  .modal .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .modal .top h3{margin:0;font-size:16px;flex:1}
+  .flag{padding:8px 11px;margin-bottom:8px;border-radius:2px;font-size:13px;border:1px solid var(--amber);background:rgba(255,157,47,.08);color:#ffd9a8}
+  .flag.high{border-color:var(--red);background:rgba(255,92,92,.08);color:#ffb3b3}
+  .flag.none{border-color:var(--green);background:rgba(62,207,142,.08);color:#b6f0d6}
+  .note{font-size:12px;color:var(--dim);line-height:1.5;margin:10px 0 0}
   .hidden{display:none!important}
 </style>
 </head>
@@ -79,6 +88,7 @@
       <div class="stat"><div class="n" id="stOnline">0</div><div class="l">Online now</div></div>
       <div class="stat"><div class="n" id="stActive">0</div><div class="l">Active staff</div></div>
       <div class="stat"><div class="n" id="stToday">0</div><div class="l">Actions today</div></div>
+      <div class="stat"><div class="n" id="stFlag" style="color:var(--green)">0</div><div class="l">Sharing alerts</div></div>
     </div>
 
     <div class="tabs">
@@ -103,8 +113,8 @@
       <div class="panel">
         <h2>Employees</h2>
         <div class="tablewrap"><table>
-          <thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Last login</th><th>Last active</th><th>Logins</th><th></th></tr></thead>
-          <tbody id="empBody"><tr><td colspan="7" class="dim">Loading…</td></tr></tbody>
+          <thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Last location</th><th>Devices</th><th>Last active</th><th>Alerts</th><th></th></tr></thead>
+          <tbody id="empBody"><tr><td colspan="8" class="dim">Loading…</td></tr></tbody>
         </table></div>
         <div id="empMsg"></div>
       </div>
@@ -121,12 +131,30 @@
           <button id="csvBtn">⬇ Export CSV</button>
         </div>
         <div class="tablewrap"><table>
-          <thead><tr><th>Time</th><th>Employee</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+          <thead><tr><th>Time</th><th>Employee</th><th>Action</th><th>Details</th><th>Location</th><th>Device</th><th>IP</th></tr></thead>
           <tbody id="logBody"></tbody>
         </table></div>
         <p class="dim mono" style="margin:10px 0 0;color:var(--dim)">Shows the latest 1000 events. Auto-refreshes every 30s.</p>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="box">
+    <div class="top"><h3 id="mTitle"></h3><button id="mSignout" class="danger">Sign out everywhere</button><button id="mClose">Close</button></div>
+    <div id="mFlags"></div>
+    <h2 style="margin-top:16px">Devices &amp; locations</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Device</th><th>Location</th><th>IP address</th><th>First seen</th><th>Last seen</th><th>Logins</th></tr></thead>
+      <tbody id="mDevices"></tbody>
+    </table></div>
+    <p class="note">Location comes from the IP address, so it is approximate — usually the right city, but mobile networks and company VPNs can show a nearby city or the provider's location. Treat alerts as hints, then check the devices and times below.</p>
+    <h2 style="margin-top:16px">Recent activity</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Time</th><th>Action</th><th>Details</th><th>Location</th><th>Device</th><th>IP</th></tr></thead>
+      <tbody id="mLogs"></tbody>
+    </table></div>
   </div>
 </div>
 
@@ -137,7 +165,7 @@ const fmt = (iso) => iso ? new Date(iso).toLocaleString([], {day:'2-digit',month
 const LABELS = {login:'Signed in',logout:'Signed out',login_failed:'Failed sign-in',login_blocked:'Blocked (disabled)',scan:'Scanned invoice',search:'Searched style',
   sheet_upload:'Uploaded sheet',sheet_open:'Opened sheet',sheet_delete:'Deleted sheet',order_fulfilled:'Marked fulfilled',order_unfulfilled:'Unmarked fulfilled',
   admin_login:'Admin sign-in',admin_login_failed:'Failed admin sign-in',employee_created:'Employee added',employee_disabled:'Employee disabled',employee_enabled:'Employee enabled',
-  password_reset:'Password reset',employee_deleted:'Employee deleted'};
+  password_reset:'Password reset',forced_signout:'Signed out everywhere',employee_deleted:'Employee deleted'};
 
 async function api(action, opts = {}){
   const res = await fetch('/api/admin?action=' + action + (opts.qs || ''), opts.body
@@ -170,20 +198,26 @@ $('tabLog').onclick = () => { $('tabLog').classList.add('active'); $('tabEmp').c
 let employees = [];
 async function loadEmployees(){
   employees = (await api('employees')).employees;
-  $('empBody').innerHTML = employees.length ? employees.map(e => `
+  $('empBody').innerHTML = employees.length ? employees.map(e => {
+    const top = e.flags.some(f => f.level === 'high') ? 'high' : e.flags.length ? 'medium' : '';
+    return `
     <tr>
       <td>${esc(e.name)}</td>
       <td class="mono">${esc(e.username)}</td>
       <td>${!e.active ? '<span class="badge off">Disabled</span>' : e.online ? '<span class="badge on">● Online</span>' : '<span class="badge">Offline</span>'}</td>
-      <td class="dim">${fmt(e.lastLoginAt)}</td>
+      <td class="dim">${esc(e.lastLoc || '—')}<div class="mono" style="font-size:11px">${esc(e.lastIp || '')}</div></td>
+      <td class="dim">${e.deviceCount}</td>
       <td class="dim">${fmt(e.lastSeenAt)}</td>
-      <td class="dim">${e.loginCount}</td>
+      <td>${top ? `<span class="badge ${top === 'high' ? 'off' : 'warn'}" title="${esc(e.flags.map(f => f.text).join('; '))}">⚠ ${e.flags.length}</span>` : '<span class="dim">—</span>'}</td>
       <td><div class="acts">
+        <button data-a="details" data-u="${esc(e.username)}">Details</button>
         <button data-a="toggle" data-u="${esc(e.username)}">${e.active ? 'Disable' : 'Enable'}</button>
         <button data-a="reset" data-u="${esc(e.username)}">Reset password</button>
         <button class="danger" data-a="del" data-u="${esc(e.username)}">Delete</button>
       </div></td>
-    </tr>`).join('') : '<tr><td colspan="7" class="dim">No employees yet — add the first one above.</td></tr>';
+    </tr>`; }).join('') : '<tr><td colspan="8" class="dim">No employees yet — add the first one above.</td></tr>';
+  const flagged = employees.filter(e => e.flags.length).length;
+  $('stFlag').textContent = flagged; $('stFlag').style.color = flagged ? 'var(--red)' : 'var(--green)';
   $('stOnline').textContent = employees.filter(e => e.online).length;
   $('stActive').textContent = employees.filter(e => e.active).length;
   // user filter
@@ -196,6 +230,7 @@ $('empBody').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if(!b) return;
   const u = b.dataset.u, emp = employees.find(x => x.username === u);
   try{
+    if(b.dataset.a === 'details'){ return openDetails(u); }
     if(b.dataset.a === 'toggle'){
       await api('update', {body:{username:u, active:!emp.active}});
       msg($('empMsg'), `${emp.name} ${emp.active ? 'disabled — they are signed out immediately.' : 're-enabled.'}`, 'ok');
@@ -257,18 +292,47 @@ function renderLogs(){
     <tr><td class="dim mono">${esc(new Date(l.t).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</td>
     <td>${esc(l.name || l.user || '—')}${l.name && l.user ? ` <span class="dim mono">${esc(l.user)}</span>` : ''}</td>
     <td>${/failed|blocked/.test(l.action) ? '<span class="badge off">' : '<span class="badge">'}${esc(LABELS[l.action] || l.action)}</span></td>
-    <td class="dim">${esc(l.detail)}</td><td class="dim mono">${esc(l.ip)}</td></tr>`).join('')
-    : '<tr><td colspan="5" class="dim">No activity yet.</td></tr>';
+    <td class="dim">${esc(l.detail)}</td><td class="dim">${esc(l.loc || '—')}</td><td class="dim" style="font-size:12px">${esc(l.ua || '—')}${l.dev ? ` <span class="mono">#${esc(l.dev)}</span>` : ''}</td><td class="dim mono">${esc(l.ip)}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="dim">No activity yet.</td></tr>';
 }
 $('fUser').onchange = renderLogs; $('fAction').onchange = renderLogs;
 $('refreshBtn').onclick = refreshAll;
 $('csvBtn').onclick = () => {
   const q = (v) => '"' + String(v ?? '').replace(/"/g,'""') + '"';
-  const csv = 'Time,Username,Name,Action,Details,IP\n' + filtered().map(l => [l.t,l.user,l.name,LABELS[l.action]||l.action,l.detail,l.ip].map(q).join(',')).join('\n');
+  const csv = 'Time,Username,Name,Action,Details,Location,Device,Device ID,IP\n' + filtered().map(l => [l.t,l.user,l.name,LABELS[l.action]||l.action,l.detail,l.loc,l.ua,l.dev,l.ip].map(q).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
   a.download = 'style-finder-activity-' + new Date().toISOString().slice(0,10) + '.csv';
   a.click();
+};
+
+/* ---------- per-employee details ---------- */
+let openUser = null;
+async function openDetails(u){
+  openUser = u;
+  const d = await api('employee', {qs:'&username=' + encodeURIComponent(u)});
+  $('mTitle').textContent = `${d.employee.name} (${d.employee.username})`;
+  $('mFlags').innerHTML = d.flags.length
+    ? d.flags.map(f => `<div class="flag ${f.level === 'high' ? 'high' : ''}">⚠ ${esc(f.text)}</div>`).join('')
+    : '<div class="flag none">✓ No sharing signals — one device, one place.</div>';
+  const now = Date.now();
+  $('mDevices').innerHTML = d.devices.length ? d.devices.map(v => `
+    <tr><td>${esc(v.label)}<div class="mono dim" style="font-size:11px">#${esc(String(v.id).slice(0,6))}${now - Date.parse(v.lastSeen) < 180000 ? ' <span class="badge on">● now</span>' : ''}</div></td>
+    <td class="dim">${esc([v.city, v.region, v.country].filter(Boolean).join(', ') || '—')}</td>
+    <td class="dim mono">${esc(v.ip)}</td><td class="dim">${fmt(v.firstSeen)}</td><td class="dim">${fmt(v.lastSeen)}</td><td class="dim">${v.loginCount}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="dim">No sign-ins recorded yet.</td></tr>';
+  $('mLogs').innerHTML = d.logs.length ? d.logs.map(l => `
+    <tr><td class="dim mono">${esc(new Date(l.t).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))}</td>
+    <td><span class="badge ${/failed|blocked/.test(l.action) ? 'off' : ''}">${esc(LABELS[l.action] || l.action)}</span></td>
+    <td class="dim">${esc(l.detail)}</td><td class="dim">${esc(l.loc || '—')}</td><td class="dim" style="font-size:12px">${esc(l.ua || '—')}</td><td class="dim mono">${esc(l.ip)}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="dim">No activity yet.</td></tr>';
+  $('modal').classList.remove('hidden');
+}
+$('mClose').onclick = () => { $('modal').classList.add('hidden'); openUser = null; };
+$('modal').addEventListener('click', (e) => { if(e.target === $('modal')) $('mClose').click(); });
+$('mSignout').onclick = async () => {
+  if(!openUser || !confirm('Sign this person out of every device? They can sign in again with their password.')) return;
+  try{ await api('signout', {body:{username:openUser}}); await openDetails(openUser); refreshAll(); }catch(err){ alert(err.message); }
 };
 
 async function refreshAll(){ try{ await Promise.all([loadEmployees(), loadLogs()]); }catch(e){} }

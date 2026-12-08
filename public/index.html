@@ -169,6 +169,11 @@
   .login-card label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin:12px 0 5px;}
   .login-card input{width:100%;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:2px;color:var(--text);font-size:16px;font-family:var(--sans);}
   .login-card input:focus{outline:none;border-color:var(--amber);}
+  .login-tabs{display:flex;gap:0;margin:0 0 16px;border:1px solid var(--line);border-radius:2px;overflow:hidden;}
+  .login-tabs button{flex:1;background:transparent;border:none;color:var(--text-dim);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:10px 6px;cursor:pointer;}
+  .login-tabs button.active{background:var(--amber);color:#1a1400;font-weight:700;}
+  .user-chip a{color:var(--amber);border:1px solid var(--amber-dim);font-size:10.5px;padding:4px 8px;border-radius:2px;text-decoration:none;}
+  .user-chip a:hover{background:var(--amber);color:#1a1400;}
   .user-chip{display:none;align-items:center;gap:8px;margin-left:10px;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
   .user-chip button{background:transparent;border:1px solid var(--line);color:var(--text-dim);font-family:var(--mono);font-size:10.5px;padding:4px 8px;border-radius:2px;cursor:pointer;}
   .user-chip button:hover{border-color:var(--amber);color:var(--amber);}
@@ -178,10 +183,16 @@
 <div class="login-overlay" id="loginOverlay">
   <form class="login-card" id="loginForm" autocomplete="on">
     <div class="brand"><div class="tick"></div><h1>Style Finder</h1></div>
-    <p>Sign in with the username and password given to you by your admin.</p>
-    <label for="loginUser">Username</label>
-    <input type="text" id="loginUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
-    <label for="loginPass">Password</label>
+    <div class="login-tabs">
+      <button type="button" id="tabEmp" class="active">Employee</button>
+      <button type="button" id="tabAdmin">Admin</button>
+    </div>
+    <p id="loginHint">Sign in with the username and password given to you by your admin.</p>
+    <div id="userField">
+      <label for="loginUser">Username</label>
+      <input type="text" id="loginUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+    </div>
+    <label for="loginPass" id="passLabel">Password</label>
     <input type="password" id="loginPass" name="password" autocomplete="current-password" required>
     <div id="loginStatus"></div>
     <button class="btn btn-primary" id="loginBtn" type="submit">Sign in</button>
@@ -193,7 +204,7 @@
     <div class="tick"></div>
     <h1>Style Finder</h1>
     <div class="sub" id="headerSub">LIVE SCAN</div>
-    <div class="user-chip" id="userChip"><span id="userName"></span><button id="logoutBtn" type="button">Sign out</button></div>
+    <div class="user-chip" id="userChip"><span id="userName"></span><a href="/admin.html" id="adminLink">Admin</a><button id="logoutBtn" type="button">Sign out</button></div>
   </div>
 
   <div class="mode-tabs">
@@ -315,6 +326,7 @@
     clearInterval(heartbeat); heartbeat = null;
     try{ if(typeof stopScanning === 'function') stopScanning(); }catch(e){}
     loginPass.value = '';
+    if(typeof setMode === 'function' && mode !== 'emp') setMode('emp');
     loginStatus.innerHTML = msg ? `<div class="error-box"></div>` : '';
     if(msg) loginStatus.firstChild.textContent = msg;
   }
@@ -330,8 +342,50 @@
     heartbeat = setInterval(() => { nativeFetch('/api/auth?action=me').then(r => { if(r.status === 401) showLogin('Your access has ended. Please sign in again.'); }).catch(()=>{}); }, 60000);
   }
 
+  // Employee / Admin toggle on the sign-in card
+  let mode = 'emp';
+  const tabEmp = document.getElementById('tabEmp');
+  const tabAdmin = document.getElementById('tabAdmin');
+  function setMode(m){
+    mode = m;
+    tabEmp.classList.toggle('active', m === 'emp');
+    tabAdmin.classList.toggle('active', m === 'admin');
+    document.getElementById('userField').style.display = m === 'emp' ? 'block' : 'none';
+    loginUser.required = (m === 'emp');
+    loginPass.autocomplete = m === 'emp' ? 'current-password' : 'off';
+    document.getElementById('passLabel').textContent = m === 'emp' ? 'Password' : 'Admin password';
+    document.getElementById('loginHint').textContent = m === 'emp'
+      ? 'Sign in with the username and password given to you by your admin.'
+      : 'Admin access only. Opens the admin console to manage employees and view activity.';
+    loginBtn.textContent = m === 'emp' ? 'Sign in' : 'Open admin console';
+    loginStatus.innerHTML = '';
+    (m === 'emp' ? loginUser : loginPass).focus();
+  }
+  tabEmp.addEventListener('click', () => setMode('emp'));
+  tabAdmin.addEventListener('click', () => setMode('admin'));
+
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if(mode === 'admin'){
+      loginBtn.disabled = true; loginBtn.textContent = 'Checking…';
+      try{
+        const res = await nativeFetch('/api/admin?action=login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: loginPass.value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if(!res.ok) throw new Error(data.error || 'Admin sign-in failed');
+        window.location.href = '/admin.html';
+        return;
+      }catch(err){
+        loginStatus.innerHTML = '<div class="error-box"></div>';
+        loginStatus.firstChild.textContent = err.message;
+        loginPass.value = '';
+        loginBtn.disabled = false; loginBtn.textContent = 'Open admin console';
+      }
+      return;
+    }
     loginBtn.disabled = true; loginBtn.textContent = 'Signing in…';
     try{
       const res = await nativeFetch('/api/auth?action=login', {
