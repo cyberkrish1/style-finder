@@ -1,6 +1,10 @@
 import { google } from 'googleapis';
+import { requireEmployee } from './_lib/auth.js';
 
 export default async function handler(req, res) {
+  const emp = await requireEmployee(req, res);
+  if (!emp) return;
+
   try {
     const { id } = req.query;
     if (!id) {

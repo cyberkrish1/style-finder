@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { requireEmployee, logActivity } from './_lib/auth.js';
 
 function escapeQuery(s) {
   return s.replace(/'/g, "\\'");
@@ -36,18 +37,23 @@ async function searchByName(drive, term) {
 }
 
 export default async function handler(req, res) {
+  const emp = await requireEmployee(req, res);
+  if (!emp) return;
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const { styleCode } = req.body || {};
+    const { styleCode, auto } = req.body || {};
     if (!styleCode) {
       return res.status(400).json({ error: 'No style code provided' });
     }
 
     const drive = await driveClient();
     const files = await searchByName(drive, styleCode);
+    // 'auto' = order-sheet grid thumbnails loading in bulk; only log deliberate searches
+    if (!auto) await logActivity(req, { user: emp.username, name: emp.name, action: 'search', detail: `${styleCode} → ${files.length ? 'found' : 'not found'}` });
 
     if (files.length === 0) {
       return res.status(200).json({ matches: [], note: 'No image found matching that exact style code.' });

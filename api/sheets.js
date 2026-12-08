@@ -1,10 +1,14 @@
 import { kv } from '@vercel/kv';
+import { requireEmployee, logActivity } from './_lib/auth.js';
 
 function randomId(){
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 export default async function handler(req, res) {
+  const emp = await requireEmployee(req, res);
+  if (!emp) return;
+
   if (req.method === 'GET') {
     try {
       const index = (await kv.get('sheets:index')) || [];
@@ -33,6 +37,7 @@ export default async function handler(req, res) {
       index.unshift(summary);
       await kv.set('sheets:index', index.slice(0, 100)); // keep the list from growing forever
 
+      await logActivity(req, { user: emp.username, name: emp.name, action: 'sheet_upload', detail: `${filename} (${orders.length} orders)` });
       return res.status(200).json({ id });
     } catch (err) {
       return res.status(500).json({ error: err.message });

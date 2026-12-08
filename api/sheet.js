@@ -1,12 +1,17 @@
 import { kv } from '@vercel/kv';
+import { requireEmployee, logActivity } from './_lib/auth.js';
 
 export default async function handler(req, res) {
+  const emp = await requireEmployee(req, res);
+  if (!emp) return;
+
   if (req.method === 'GET') {
     try {
       const { id } = req.query;
       if (!id) return res.status(400).json({ error: 'Missing id' });
       const doc = await kv.get(`sheet:${id}`);
       if (!doc) return res.status(404).json({ error: 'Sheet not found' });
+      if (req.query.log !== '0') await logActivity(req, { user: emp.username, name: emp.name, action: 'sheet_open', detail: doc.filename });
       return res.status(200).json(doc);
     } catch (err) {
       return res.status(500).json({ error: err.message });
@@ -24,6 +29,7 @@ export default async function handler(req, res) {
       if (!doc.orders[index]) return res.status(400).json({ error: 'Invalid order index' });
 
       doc.orders[index].fulfilled = !!fulfilled;
+      await logActivity(req, { user: emp.username, name: emp.name, action: fulfilled ? 'order_fulfilled' : 'order_unfulfilled', detail: `${doc.filename} · ${doc.orders[index].styleCode || '#' + (index + 1)}` });
       await kv.set(`sheet:${id}`, doc);
 
       // keep the saved-sheets list's fulfilled count roughly in sync
@@ -45,6 +51,8 @@ export default async function handler(req, res) {
       const { id } = req.query;
       if (!id) return res.status(400).json({ error: 'Missing id' });
 
+      const gone = await kv.get(`sheet:${id}`);
+      await logActivity(req, { user: emp.username, name: emp.name, action: 'sheet_delete', detail: gone ? gone.filename : id });
       await kv.del(`sheet:${id}`);
       const idx = (await kv.get('sheets:index')) || [];
       await kv.set('sheets:index', idx.filter((s) => s.id !== id));

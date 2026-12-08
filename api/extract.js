@@ -1,4 +1,9 @@
+import { requireEmployee, logActivity } from './_lib/auth.js';
+
 export default async function handler(req, res) {
+  const emp = await requireEmployee(req, res);
+  if (!emp) return;
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -50,6 +55,7 @@ export default async function handler(req, res) {
       return res.status(apiRes.status).json({ error: data });
     }
 
+    await logActivity(req, { user: emp.username, name: emp.name, action: 'scan', detail: 'Invoice scanned' });
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
       return res.status(500).json({ error: 'No response from Gemini', raw: data });
