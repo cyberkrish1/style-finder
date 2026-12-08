@@ -4,7 +4,7 @@
 import {
   getEmployee, saveEmployee, verifyPassword, hashPassword, normalizeUsername,
   createEmployeeSession, destroyEmployeeSession, requireEmployee,
-  tooManyAttempts, logActivity, clientIp,
+  tooManyAttempts, logActivity, clientIp, getDeviceId, touchDevice,
 } from './_lib/auth.js';
 
 const DUMMY_HASH = hashPassword('not-a-real-password'); // equalises timing for unknown usernames
@@ -46,8 +46,10 @@ export default async function handler(req, res) {
       emp.lastSeenAt = now;
       emp.loginCount = (emp.loginCount || 0) + 1;
       await saveEmployee(emp);
-      await createEmployeeSession(res, emp.username);
-      await logActivity(req, { user: emp.username, name: emp.name, action: 'login' });
+      const deviceId = getDeviceId(req, res);
+      await createEmployeeSession(res, emp, deviceId);
+      await touchDevice(emp.username, deviceId, req, { login: true });
+      await logActivity(req, { user: emp.username, name: emp.name, action: 'login', device: deviceId });
       return res.status(200).json({ username: emp.username, name: emp.name });
     }
 
